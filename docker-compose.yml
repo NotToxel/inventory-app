@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: inventory-app-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: inventory_app_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - inventory_app_data:/var/lib/postgresql/data
+
+  api:
+    build: ./api
+    container_name: inventory-app-api
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://postgres:password@postgres:5432/inventory_app_db
+    depends_on:
+      - postgres
+    # For development, we bind mount the source code
+    volumes:
+      - ./api:/usr/src/app
+      - /usr/src/app/node_modules
+    command: sh -c "npx prisma generate && npm run dev"
+
+  web:
+    build: ./web
+    container_name: inventory-app-web
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost:3000
+    depends_on:
+      - api
+    volumes:
+      - ./web:/usr/src/app
+      - /usr/src/app/node_modules
+    command: npm run dev -- --host
+
+volumes:
+  inventory_app_data:
